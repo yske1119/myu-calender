@@ -2,10 +2,57 @@
  * Code.gs - GAS Webアプリ エントリポイント
  */
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('myu-calender | タスク管理')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+function doGet(e) {
+  var action = (e && e.parameter) ? e.parameter.action : null;
+
+  // actionパラメータがなければ従来のHTML表示
+  if (!action) {
+    return HtmlService.createHtmlOutputFromFile('index')
+      .setTitle('myu-calender | タスク管理')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+
+  // API モード
+  var result;
+  try {
+    var data = e.parameter.data ? JSON.parse(e.parameter.data) : {};
+    switch (action) {
+      case 'getTasks':
+        result = getTasks(data.date || e.parameter.date);
+        break;
+      case 'addTask':
+        result = addTask(data);
+        break;
+      case 'updateTask':
+        result = updateTask(data);
+        break;
+      case 'deleteTask':
+        result = deleteTask(parseInt(data.rowIndex || e.parameter.rowIndex, 10));
+        break;
+      case 'swapTaskRows':
+        result = swapTaskRows(data);
+        break;
+      case 'updateEstimatedTime':
+        result = updateEstimatedTime(data);
+        break;
+      case 'renameTask':
+        result = renameTask(data);
+        break;
+      case 'getHistoryData':
+        result = getHistoryData(parseInt(data.days || e.parameter.days, 10) || 14);
+        break;
+      case 'getSpreadsheetUrl':
+        result = getSpreadsheetUrl();
+        break;
+      default:
+        result = { success: false, error: 'Unknown action: ' + action };
+    }
+  } catch (err) {
+    result = { success: false, error: err.message };
+  }
+
+  return ContentService.createTextOutput(JSON.stringify(result))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 function getTasks(dateStr) {
